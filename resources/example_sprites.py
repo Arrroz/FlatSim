@@ -1,9 +1,9 @@
 from pyglet import shapes
 from graphics import shapes_sprite
 
-def leg_link(length=0.8, width=0.2, target=None):
+def leg_link(length=0.4, width=0.2, target=None):
     rectangle_length = length
-    rectangle_width = (width-0.05)
+    rectangle_width = (width*0.75)
     circle_radius = (width/2)
 
     rectangle = shapes.Rectangle(0, 0, rectangle_length, rectangle_width, color=(150, 0, 0))
@@ -16,28 +16,28 @@ def leg_link(length=0.8, width=0.2, target=None):
 
     return shapes_sprite.Sprite([rectangle, circle1, circle2], target=target)
 
-def rectangle(width=2, height=0.6, color=(50, 100, 150), target=None):
+def rectangle(width=1, height=0.3, color=(50, 100, 150), target=None):
     rectangle = shapes.Rectangle(0, 0, width, height, color=color)
     rectangle.anchor_position = (width/2, height/2)
     
     return shapes_sprite.Sprite([rectangle], target=target)
 
-def robot_body(width=2, height=0.6, color=(50, 100, 150), target=None):
+def robot_body(width=1, height=0.3, color=(50, 100, 150), target=None):
     rectangle = shapes.Rectangle(0, 0, width, height, color=color)
-    dot = shapes.Circle(0, 0, 0.05, color=(150, 0, 0))
-    dash = shapes.Rectangle(0, 0, 0.1, 0.04, color=(150, 0, 0))
+    dot = shapes.Circle(0, 0, 0.025, color=(150, 0, 0))
+    dash = shapes.Rectangle(0, 0, 0.05, 0.02, color=(150, 0, 0))
 
     rectangle.anchor_position = (width/2, height/2)
-    dash.anchor_position = (0, 0.02)
+    dash.anchor_position = (0, 0.01)
 
     return shapes_sprite.Sprite([rectangle, dot, dash], target=target)
 
-def circle(radius=0.3, target=None):
+def circle(radius=0.15, target=None):
     c = shapes.Circle(0, 0, radius, color=(100, 0, 200))
     c.anchor_position = (0, 0)
     return shapes_sprite.Sprite([c], target=target)
 
-def wheel(radius=0.3, target=None):
+def wheel(radius=0.15, target=None):
     line_length = 1.5*radius
     line_width = 0.1*radius
     
@@ -52,8 +52,8 @@ def wheel(radius=0.3, target=None):
     return shapes_sprite.Sprite([circle, line1, line2], target=target)
 
 def arrow(length=1, target=None):
-    triangle_base = 0.2
-    triangle_height = 0.2
+    triangle_base = 0.1
+    triangle_height = 0.1
     rectangle_length = max(length-triangle_height, 0)
     rectangle_width = triangle_base * 0.3
 
@@ -68,21 +68,21 @@ def arrow(length=1, target=None):
     return shapes_sprite.Sprite([rectangle, triangle], target=target)
 
 def point(target=None):
-    c = shapes.Circle(0, 0, 0.05, color=(200, 0, 0))
+    c = shapes.Circle(0, 0, 0.025, color=(200, 0, 0))
     return shapes_sprite.Sprite([c], target=target)
 
 def collision(target=None):
-    n = shapes.Rectangle(0, 0, 0.3, 0.04, color=(0, 150, 0))
-    p = shapes.Circle(0, 0, 0.05, color=(200, 0, 0))
+    n = shapes.Rectangle(0, 0, 0.015, 0.02, color=(0, 150, 0))
+    p = shapes.Circle(0, 0, 0.025, color=(200, 0, 0))
     
-    n.anchor_position = (0, 0.02)
+    n.anchor_position = (0, 0.01)
 
     return shapes_sprite.Sprite([n, p], target=target)
 
 def reference(target=None):
-    p = shapes.Circle(0, 0, 0.05, color=(0, 200, 0))
-    a = shapes.Rectangle(0, 0, 0.1, 0.04, color=(0, 200, 0))
+    p = shapes.Circle(0, 0, 0.025, color=(0, 200, 0))
+    a = shapes.Rectangle(0, 0, 0.05, 0.02, color=(0, 200, 0))
 
-    a.anchor_position = (0, 0.02)
+    a.anchor_position = (0, 0.01)
 
     return shapes_sprite.Sprite([p, a], target=target)

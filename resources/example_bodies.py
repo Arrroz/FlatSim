@@ -1,7 +1,7 @@
 from physics import collision
 from resources import example_collidable_features, example_sprites
 
-def circle(radius=0.3, mass=1, moi=None):
+def circle(radius=0.15, mass=1, moi=None):
     collidable_features = example_collidable_features.circle(radius=radius)
     if moi == None: moi = mass * radius * radius / 2 # from online list of moments of inertia
     
@@ -10,7 +10,7 @@ def circle(radius=0.3, mass=1, moi=None):
     
     return body
 
-def rectangle(width=2, height=0.6, mass=1, moi=None):
+def rectangle(width=1, height=0.3, mass=1, moi=None):
     collidable_features = example_collidable_features.rectangle(anchor_x=-width/2, anchor_y=-height/2, width=width, height=height)
     if moi == None: moi = mass * (height*height + width*width) / 12 # from online list of moments of inertia
     
@@ -19,7 +19,7 @@ def rectangle(width=2, height=0.6, mass=1, moi=None):
     
     return body
 
-def wheel(radius=0.3, mass=1, moi=None):
+def wheel(radius=0.15, mass=1, moi=None):
     collidable_features = example_collidable_features.circle(radius=radius)
     if moi == None: moi = mass * radius * radius / 2 # from online list of moments of inertia
     
@@ -28,7 +28,7 @@ def wheel(radius=0.3, mass=1, moi=None):
     
     return body
 
-def robot_body(width=2, height=0.6, mass=1, moi=None):
+def robot_body(width=1, height=0.3, mass=1, moi=None):
     collidable_features = example_collidable_features.rectangle(anchor_x=-width/2, anchor_y=-height/2, width=width, height=height)
     if moi == None: moi = mass * (height*height + width*width) / 12 # from online list of moments of inertia
     
@@ -37,7 +37,7 @@ def robot_body(width=2, height=0.6, mass=1, moi=None):
     
     return body
 
-def leg_link(length=0.8, width=0.2, mass=1, moi=None):
+def leg_link(length=0.4, width=0.1, mass=1, moi=None):
     collidable_features = example_collidable_features.leg_link(length=length, width=width)
     if moi == None: moi = mass * (length*length + width*width) / 12 # from online list of moments of inertia
     

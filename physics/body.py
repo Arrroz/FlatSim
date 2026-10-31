@@ -2,7 +2,7 @@ import numpy as np
 
 class Body():
 
-    def __init__(self, mass=1, moi=1, restitution=0.36, friction=2, movable=True):
+    def __init__(self, mass=1, moi=1, restitution=0.36, friction=1, movable=True):
         self.mass = mass
         self.moi = moi # moment of inertia
         self.restitution = restitution

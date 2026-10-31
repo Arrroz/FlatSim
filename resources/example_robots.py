@@ -5,10 +5,10 @@ from control.body_controllers import BodyController
 from resources import example_bodies
 
 def monoped():
-    body_length = 1
-    body_height = 1
-    leg_link_length = 0.8
-    foot_radius = 0.1
+    body_length = 0.5
+    body_height = 0.5
+    leg_link_length = 0.4
+    foot_radius = 0.05
     body_mass = 2
     leg_mass = 0.5
 
@@ -18,9 +18,11 @@ def monoped():
 
     hip = joint.RJoint(body, np.array([0, -body_height/4]),
                        thigh, np.array([-leg_link_length/2, 0]),
-                       offset=-np.pi/2)
+                       offset=-np.pi/2, min_torque=-20, max_torque=20)
     knee = joint.RJoint(thigh, np.array([leg_link_length/2, 0]),
-                        shin, np.array([-leg_link_length/2, 0]))
+                        shin, np.array([-leg_link_length/2, 0]),
+                        min_torque=-20,
+                        max_torque=20)
     
     model = system.System(body, [hip, knee])
     leg_controller = SupportingLegController([knee, hip], foot_radius=foot_radius, foot_anchor=np.array([leg_link_length/2, 0]))
@@ -32,10 +34,10 @@ def monoped():
     return model
 
 def wheeled_monoped():
-    body_length = 1
-    body_height = 1
-    leg_link_length = 0.8
-    wheel_radius = 0.2
+    body_length = 0.5
+    body_height = 0.5
+    leg_link_length = 0.4
+    wheel_radius = 0.1
     body_mass = 2
     leg_mass = 0.5
     wheel_mass = 0.2
@@ -47,11 +49,13 @@ def wheeled_monoped():
 
     hip = joint.RJoint(body, np.array([0, -body_height/4]),
                        thigh, np.array([-leg_link_length/2, 0]),
-                       offset=-np.pi/2)
+                       offset=-np.pi/2, min_torque=-20, max_torque=20)
     knee = joint.RJoint(thigh, np.array([leg_link_length/2, 0]),
-                        shin, np.array([-leg_link_length/2, 0]))
+                        shin, np.array([-leg_link_length/2, 0]),
+                        min_torque=-20, max_torque=20)
     ankle = joint.RJoint(shin, np.array([leg_link_length/2, 0]),
-                         wheel, np.array([0, 0]))
+                         wheel, np.array([0, 0]),
+                         min_torque=-3, max_torque=3)
     
     model = system.System(body, [hip, knee, ankle])
     leg_controller = SupportingLegController([ankle, knee, hip], foot_radius=wheel_radius, foot_anchor=np.zeros((2,)))
@@ -63,9 +67,9 @@ def wheeled_monoped():
     return model
 
 def biped():
-    body_length = 2
-    leg_link_length = 0.8
-    foot_radius = 0.1
+    body_length = 1
+    leg_link_length = 0.4
+    foot_radius = 0.05
     body_mass = 10
     leg_mass = 2
 
@@ -75,16 +79,18 @@ def biped():
     right_thigh = example_bodies.leg_link(length=leg_link_length, width=2*foot_radius, mass=leg_mass)
     right_shin = example_bodies.leg_link(length=leg_link_length, width=2*foot_radius, mass=leg_mass)
 
-    left_hip = joint.RJoint(body, np.array([-body_length/2+0.2, 0]),
+    left_hip = joint.RJoint(body, np.array([-body_length*4/10, 0]),
                            left_thigh, np.array([-leg_link_length/2, 0]),
-                           offset=-np.pi/2)
+                           offset=-np.pi/2, min_torque=-20, max_torque=20)
     left_knee = joint.RJoint(left_thigh, np.array([leg_link_length/2, 0]),
-                            left_shin, np.array([-leg_link_length/2, 0]))
-    right_hip = joint.RJoint(body, np.array([body_length/2-0.2, 0]),
+                            left_shin, np.array([-leg_link_length/2, 0]),
+                            min_torque=-20, max_torque=20)
+    right_hip = joint.RJoint(body, np.array([body_length*4/10, 0]),
                             right_thigh, np.array([-leg_link_length/2, 0]),
-                            offset=-np.pi/2)
+                            offset=-np.pi/2, min_torque=-20, max_torque=20)
     right_knee = joint.RJoint(right_thigh, np.array([leg_link_length/2, 0]),
-                             right_shin, np.array([-leg_link_length/2, 0]))
+                             right_shin, np.array([-leg_link_length/2, 0]),
+                             min_torque=-20, max_torque=20)
     
     model = system.System(body, [left_hip, left_knee, right_hip, right_knee])
     lleg_controller = SupportingLegController([left_knee, left_hip], foot_radius=foot_radius, foot_anchor=np.array([leg_link_length/2, 0]))
@@ -97,9 +103,9 @@ def biped():
     return model
 
 def wheeled_biped():
-    body_length = 2
-    leg_link_length = 0.8
-    wheel_radius = 0.2
+    body_length = 1
+    leg_link_length = 0.4
+    wheel_radius = 0.1
     body_mass = 10
     leg_mass = 2
     wheel_mass = 0.2
@@ -112,20 +118,24 @@ def wheeled_biped():
     left_wheel = example_bodies.wheel(radius=wheel_radius, mass=wheel_mass)
     right_wheel = example_bodies.wheel(radius=wheel_radius, mass=wheel_mass)
 
-    left_hip = joint.RJoint(body, np.array([-body_length/2+0.2, 0]),
+    left_hip = joint.RJoint(body, np.array([-body_length*4/10, 0]),
                            left_thigh, np.array([-leg_link_length/2, 0]),
-                           offset=-np.pi/2)
+                           offset=-np.pi/2, min_torque=-20, max_torque=20)
     left_knee = joint.RJoint(left_thigh, np.array([leg_link_length/2, 0]),
-                            left_shin, np.array([-leg_link_length/2, 0]))
-    right_hip = joint.RJoint(body, np.array([body_length/2-0.2, 0]),
+                            left_shin, np.array([-leg_link_length/2, 0]),
+                            min_torque=-20, max_torque=20)
+    right_hip = joint.RJoint(body, np.array([body_length*4/10, 0]),
                             right_thigh, np.array([-leg_link_length/2, 0]),
-                            offset=-np.pi/2)
+                            offset=-np.pi/2, min_torque=-20, max_torque=20)
     right_knee = joint.RJoint(right_thigh, np.array([leg_link_length/2, 0]),
-                             right_shin, np.array([-leg_link_length/2, 0]))
+                             right_shin, np.array([-leg_link_length/2, 0]),
+                             min_torque=-20, max_torque=20)
     left_ankle = joint.RJoint(left_shin, np.array([leg_link_length/2, 0]),
-                             left_wheel, np.array([0, 0]))
+                             left_wheel, np.array([0, 0]),
+                             min_torque=-3, max_torque=3)
     right_ankle = joint.RJoint(right_shin, np.array([leg_link_length/2, 0]),
-                              right_wheel, np.array([0, 0]))
+                              right_wheel, np.array([0, 0]),
+                             min_torque=-3, max_torque=3)
     
     model = system.System(body, [left_hip, left_knee, left_ankle, right_hip, right_knee, right_ankle])
     lleg_controller = SupportingLegController([left_ankle, left_knee, left_hip], foot_radius=wheel_radius, foot_anchor=np.zeros((2,)))
@@ -138,10 +148,10 @@ def wheeled_biped():
     return model
 
 def triped():
-    body_length = 2.5
-    body_height = 0.8
-    leg_link_length = 0.8
-    foot_radius = 0.1
+    body_length = 1.25
+    body_height = 0.4
+    leg_link_length = 0.4
+    foot_radius = 0.05
     body_mass = 15
     leg_mass = 2
 
@@ -153,21 +163,24 @@ def triped():
     right_thigh = example_bodies.leg_link(length=leg_link_length, width=2*foot_radius, mass=leg_mass)
     right_shin = example_bodies.leg_link(length=leg_link_length, width=2*foot_radius, mass=leg_mass)
 
-    left_hip = joint.RJoint(body, np.array([-body_length/2+0.2, -body_height/4]),
+    left_hip = joint.RJoint(body, np.array([-body_length*4/10, -body_height/4]),
                            left_thigh, np.array([-leg_link_length/2, 0]),
-                           offset=-np.pi/2)
+                           offset=-np.pi/2, min_torque=-30, max_torque=30)
     left_knee = joint.RJoint(left_thigh, np.array([leg_link_length/2, 0]),
-                            left_shin, np.array([-leg_link_length/2, 0]))
+                            left_shin, np.array([-leg_link_length/2, 0]),
+                            min_torque=-30, max_torque=30)
     middle_hip = joint.RJoint(body, np.array([0, -body_height/4]),
                            middle_thigh, np.array([-leg_link_length/2, 0]),
-                           offset=-np.pi/2)
+                           offset=-np.pi/2, min_torque=-30, max_torque=30)
     middle_knee = joint.RJoint(middle_thigh, np.array([leg_link_length/2, 0]),
-                            middle_shin, np.array([-leg_link_length/2, 0]))
-    right_hip = joint.RJoint(body, np.array([body_length/2-0.2, -body_height/4]),
+                            middle_shin, np.array([-leg_link_length/2, 0]),
+                            min_torque=-30, max_torque=30)
+    right_hip = joint.RJoint(body, np.array([body_length*4/10, -body_height/4]),
                             right_thigh, np.array([-leg_link_length/2, 0]),
-                            offset=-np.pi/2)
+                            offset=-np.pi/2, min_torque=-30, max_torque=30)
     right_knee = joint.RJoint(right_thigh, np.array([leg_link_length/2, 0]),
-                             right_shin, np.array([-leg_link_length/2, 0]))
+                             right_shin, np.array([-leg_link_length/2, 0]),
+                             min_torque=-30, max_torque=30)
     
     model = system.System(body, [left_hip, left_knee, middle_hip, middle_knee, right_hip, right_knee])
     lleg_controller = SupportingLegController([left_knee, left_hip], foot_radius=foot_radius, foot_anchor=np.array([leg_link_length/2, 0]))

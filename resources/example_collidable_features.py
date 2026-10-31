@@ -1,6 +1,6 @@
 from physics import collision
 
-def circle(anchor_x=0, anchor_y=0, radius=0.3):
+def circle(anchor_x=0, anchor_y=0, radius=0.15):
     return [collision.Circle(anchor_x, anchor_y, radius)]
 
 def polygon(points: list[(float, float)]):
@@ -15,7 +15,7 @@ def polygon(points: list[(float, float)]):
 
     return lines
 
-def rectangle(anchor_x=0, anchor_y = 0, width=2, height=0.6):
+def rectangle(anchor_x=0, anchor_y = 0, width=1, height=0.3):
     points = [(anchor_x,        height+anchor_y),
               (width+anchor_x,  height+anchor_y),
               (width+anchor_x,  anchor_y),
@@ -23,9 +23,9 @@ def rectangle(anchor_x=0, anchor_y = 0, width=2, height=0.6):
     
     return polygon(points)
 
-def leg_link(length=0.8, width=0.2):
+def leg_link(length=0.4, width=0.1):
     rectangle_length = length
-    rectangle_width = width-0.05
+    rectangle_width = width*0.75
     circle_radius = width/2
 
     circle1_anchor_x = rectangle_length/2
