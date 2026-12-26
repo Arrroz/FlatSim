@@ -37,10 +37,10 @@ class BodyController():
             lc.update_matrices() # TODO: requiring the jacobians to be calculcated by the legs first is annoying for the distributed control
 
             Jl = np.block([lc.link_jacobians[-1].T, lc.rotation_jacobians[-1].T])
-            JL[i, 3*i:3*(i+1)] = Jl[0, :]
+            JL[i, 3*i:3*(i+1)] = Jl[2, :]
 
             kl = lc.gravity_efforts # TODO: implement M and N components compensation
-            kL[i] = kl[0]
+            kL[i] = kl[2]
 
         gamma = np.tile(np.eye(3), nLegs)
         

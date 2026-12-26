@@ -14,6 +14,7 @@ class SupportingLegController():
         
         self.n_joints = len(joints)
         self.n_links = len(self.links)
+        self.state_size = 3 + self.n_joints
         
         self.link_transforms = [Transform(foot_anchor)] # type: list[Transform]
         for j in self.joints:
@@ -27,33 +28,28 @@ class SupportingLegController():
                 self.link_transforms[i] * Transform(-j.anchor_child, j.offset)
             )
         
-        self.joint_velocities = np.zeros((self.n_joints+1,))
+        self.state_velocities = np.zeros((self.state_size,))
 
-        self.chain_frames_jacobians = [np.zeros((2, self.n_links)) for _ in range(self.n_joints)]
-        self.chain_frames_jacobian_derivatives = [np.zeros((2, self.n_links)) for _ in range(self.n_joints)]
+        self.chain_frames_jacobians = [np.zeros((2, self.state_size)) for _ in range(self.state_size)]
+        self.chain_frames_jacobian_derivatives = [np.zeros((2, self.state_size)) for _ in range(self.state_size)]
 
-        self.link_jacobians = [np.zeros((2, self.n_links)) for _ in range(self.n_links)]
-        self.link_jacobian_derivatives = [np.zeros((2, self.n_links)) for _ in range(self.n_links)]
+        self.link_jacobians = [np.zeros((2, self.state_size)) for _ in range(self.n_links)]
+        self.link_jacobian_derivatives = [np.zeros((2, self.state_size)) for _ in range(self.n_links)]
 
-        self.rotation_jacobians = [np.zeros((1, self.n_links)) for _ in range(self.n_links)]
-        self.rotation_jacobian_derivatives = [np.zeros((1, self.n_links)) for _ in range(self.n_links)]
+        self.rotation_jacobians = [np.zeros((1, self.state_size)) for _ in range(self.n_links)]
+        self.rotation_jacobian_derivatives = [np.zeros((1, self.state_size)) for _ in range(self.n_links)]
 
-        self.inertia = np.zeros((self.n_links, self.n_links))
-        self.cc_matrix = np.zeros((self.n_links, self.n_links))
+        self.inertia = np.zeros((self.state_size, self.state_size))
+        self.cc_matrix = np.zeros((self.state_size, self.state_size))
         
-        self.gravity_efforts = np.zeros((self.n_links,))
+        self.gravity_efforts = np.zeros((self.state_size,))
     
     def update_matrices(self):
-        # Joints' velocities
-        self.joint_velocities[0] = self.links[0].w
-        for i, j in enumerate(self.joints):
-            self.joint_velocities[i+1] = j.parent.w - j.child.w
-
         # Frames
-        chain_frames = [Transform()]
-        link_frames = []
-        curr_frame = Transform(translation=np.array([0, -self.foot_radius]),
-                               angle=-self.links[0].theta)
+        chain_frames = [Transform()] # type: list[Transform]
+        link_frames = [] # type: list[Transform]
+        foot_frame = Transform(angle=-self.links[0].theta)
+        curr_frame = foot_frame
         for i in range(self.n_joints):
             link_frames.append(curr_frame * self.link_transforms[i])
             curr_frame *= self.chain_transforms[i]
@@ -61,27 +57,49 @@ class SupportingLegController():
             curr_frame *= Transform(angle=self.joints[i].get_angle())
         link_frames.append(curr_frame * self.link_transforms[-1])
 
+        # State velocities
+        self.state_velocities[0:2] = (self.links[0].lin_vel # WARNING: requires knowing the velocity of the foot
+                                      + foot_frame.derivative("angle", link_frames[0])[:2] * self.links[0].w)
+        self.state_velocities[2] = self.links[0].w
+        for i, j in enumerate(self.joints):
+            self.state_velocities[3+i] = j.parent.w - j.child.w
+
         # Jacobians
         for i, cf in enumerate(chain_frames[1:]):
-            for j, jf in enumerate(chain_frames[:i+1]):
+            derivative = cf.derivative("x", chain_frames[0])
+            self.chain_frames_jacobians[i][:,0] = derivative[:2]
+            derivative = cf.derivative("y", chain_frames[0])
+            self.chain_frames_jacobians[i][:,1] = derivative[:2]
+            derivative = cf.derivative("angle", chain_frames[0])
+            self.chain_frames_jacobians[i][:,2] = derivative[:2]
+            for j, jf in enumerate(chain_frames[1:i+1]):
                 derivative = cf.derivative("angle", jf)
-                self.chain_frames_jacobians[i][:,j] = derivative[:2]
+                self.chain_frames_jacobians[i][:,3+j] = derivative[:2]
 
         for i, lf in enumerate(link_frames):
-            for j, jf in enumerate(chain_frames[:i+1]):
+            derivative = lf.derivative("x", chain_frames[0])
+            self.link_jacobians[i][:,0] = derivative[:2]
+            self.rotation_jacobians[i][0,0] = derivative[2]
+            derivative = lf.derivative("y", chain_frames[0])
+            self.link_jacobians[i][:,1] = derivative[:2]
+            self.rotation_jacobians[i][0,1] = derivative[2]
+            derivative = lf.derivative("angle", chain_frames[0])
+            self.link_jacobians[i][:,2] = derivative[:2]
+            self.rotation_jacobians[i][0,2] = derivative[2]
+            for j, jf in enumerate(chain_frames[1:i+1]):
                 derivative = lf.derivative("angle", jf)
-                self.link_jacobians[i][:,j] = derivative[:2]
-                self.rotation_jacobians[i][0,j] = derivative[2]
+                self.link_jacobians[i][:,3+j] = derivative[:2]
+                self.rotation_jacobians[i][0,3+j] = derivative[2]
 
         # Frames' velocities
-        chain_frames_velocities = [np.array([-self.links[0].w * self.foot_radius, 0])]
+        chain_frames_velocities = [self.state_velocities[0:2]]
         for i in range(self.n_joints):
-            chain_frames_velocities.append(self.chain_frames_jacobians[i] @ self.joint_velocities)
+            chain_frames_velocities.append(self.chain_frames_jacobians[i] @ self.state_velocities)
 
         # Jacobians' derivatives 
         for i in range(self.n_joints):
             for j in range(i+1):
-                self.chain_frames_jacobian_derivatives[i][:,j] = (
+                self.chain_frames_jacobian_derivatives[i][:,2+j] = (
                     np.array([[0, -1], [1, 0]])
                     @ (chain_frames_velocities[i+1]
                        - chain_frames_velocities[j])
@@ -89,27 +107,27 @@ class SupportingLegController():
 
         for i in range(self.n_links):
             for j in range(i+1):
-                self.link_jacobian_derivatives[i][:,j] = (
+                self.link_jacobian_derivatives[i][:,2+j] = (
                     np.array([[0, -1], [1, 0]])
-                    @ ((self.link_jacobians[i] @ self.joint_velocities)
+                    @ ((self.link_jacobians[i] @ self.state_velocities)
                        - chain_frames_velocities[j])
                 )
-                self.rotation_jacobian_derivatives[i][0,j] = 0.0
+                self.rotation_jacobian_derivatives[i][0,2+j] = 0.0
         
         # Inertia
-        self.inertia = np.zeros((self.n_links, self.n_links))
+        self.inertia = np.zeros((self.state_size, self.state_size))
         for i in range(self.n_links):
             self.inertia += (self.link_jacobians[i].T @ self.link_jacobians[i] * self.links[i].mass
                              + self.rotation_jacobians[i].T @ self.rotation_jacobians[i] * self.links[i].moi)
         
         # Centrifugal and Coriolis Effects
-        self.cc_matrix = np.zeros((self.n_links, self.n_links))
+        self.cc_matrix = np.zeros((self.state_size, self.state_size))
         for i in range(self.n_links):
             self.cc_matrix += (self.link_jacobians[i].T @ self.link_jacobian_derivatives[i] * self.links[i].mass
                                + self.rotation_jacobians[i].T @ self.rotation_jacobian_derivatives[i] * self.links[i].moi)
         
         # Gravity Efforts
-        self.gravity_efforts = np.zeros((self.n_links,))
+        self.gravity_efforts = np.zeros((self.state_size,))
         for i in range(self.n_links-1):
             self.gravity_efforts += self.link_jacobians[i].T @ utils.gravity * self.links[i].mass
 
@@ -136,6 +154,6 @@ class SupportingLegController():
         
         joint_efforts = self.gravity_efforts + body_efforts # in theory joint_efforts = - gravity_efforts - body_efforts, but joint_efforts holds the negatives of the torques to apply; this way, it holds the actual torques to apply
         for i in range(len(self.joints)):
-            self.joints[i].apply_effort(joint_efforts[i+1])
+            self.joints[i].apply_effort(joint_efforts[3+i])
 
         # print(joint_efforts) # TODO: only here for debugging
