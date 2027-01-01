@@ -24,7 +24,8 @@ class Scene:
 
         # time controls
         self.play = False
-        self.fixed_dt = 1/120 # physics/control always advance in this fixed step, independent of the render loop's actual frame time
+        self.physics_dt = 1/120
+        self.render_dt = 1/120
         self._dt_accumulator = 0
 
         # update function
@@ -48,17 +49,21 @@ class Scene:
     def run(self, update_callback):
         self.update_callback = update_callback
 
-        pyglet.clock.schedule_interval(self.update, 1/120)
+        pyglet.clock.schedule_interval(self.update, self.render_dt)
         pyglet.app.run()
 
     def update(self, dt):
         if not self.play:
             return
 
+        start = pyglet.clock.get_default().time()
         self._dt_accumulator += dt
-        while self._dt_accumulator >= self.fixed_dt:
-            self.update_callback(self.fixed_dt)
-            self._dt_accumulator -= self.fixed_dt
+        while self._dt_accumulator >= self.physics_dt:
+            if pyglet.clock.get_default().time() - start > self.render_dt: # computing lags real time: drop the backlog instead of spiralling
+                self._dt_accumulator = 0
+                break
+            self.update_callback(self.physics_dt)
+            self._dt_accumulator -= self.physics_dt
 
     def add_body(self, body: body.Body):
         if body in self.bodies:

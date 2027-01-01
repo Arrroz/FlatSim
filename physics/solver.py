@@ -107,7 +107,7 @@ class LemkeSolver(Solver):
         else:
             raise RuntimeError('Lemke Solver exceeded max iterations')
 
-        y, _, _, _ = np.linalg.lstsq(B, self.q)
+        y, _, _, _ = np.linalg.lstsq(B, self.q, rcond=None)
         #y = np.linalg.solve(B, self.q)
 
         z = np.zeros((self.n,))

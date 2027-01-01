@@ -135,7 +135,8 @@ class ArmController():
                           + model_input_dynamics @ self.gravity_efforts)
         
         efforts, _, _, _ = np.linalg.lstsq(model_input_dynamics,
-                                           acc_ref - model_dynamics)
+                                           acc_ref - model_dynamics,
+                                           rcond=None)
         
         for i in range(self.n_joints):
             self.joints[i].apply_effort(efforts[i])
