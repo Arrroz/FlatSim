@@ -47,7 +47,7 @@ class BodyController():
         lsVec = np.concatenate((wrench_ref, kL))
         lsMat = np.concatenate([gamma, JL])
 
-        wrenches, _, _, _ = np.linalg.lstsq(lsMat, lsVec)
+        wrenches, _, _, _ = np.linalg.lstsq(lsMat, lsVec, rcond=None)
 
         for i in range(nLegs):
             wrench = wrenches[3*i:3*(i+1)]
@@ -94,7 +94,7 @@ class WholeBodyController():
         
         lsVec = acc_ref - parasite_influences - gravity_influence
 
-        torques, _, _, _ = np.linalg.lstsq(lsMat, lsVec)
+        torques, _, _, _ = np.linalg.lstsq(lsMat, lsVec, rcond=None)
 
         i = 0
         for lc in self.leg_controllers:
