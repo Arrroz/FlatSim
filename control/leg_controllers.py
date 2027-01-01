@@ -2,8 +2,9 @@ import numpy as np
 from physics import utils
 from system import joint
 from control.transform import Transform
+from control.pid import PIDController
 
-class SupportingLegController():
+class LegController():
 
     def __init__(self, joints: list[joint.Joint], foot_radius, foot_anchor):
         self.joints = joints
@@ -15,6 +16,10 @@ class SupportingLegController():
         self.n_joints = len(joints)
         self.n_links = len(self.links)
         self.state_size = 3 + self.n_joints
+
+        self.stage = "support"
+
+        self.foot_controller = PIDController(kp=100, kd=20)
         
         self.link_transforms = [Transform(foot_anchor)] # type: list[Transform]
         for j in self.joints:
@@ -52,7 +57,7 @@ class SupportingLegController():
         self.dynamic_constraints_body_mat = np.zeros((3,3))
         self.dynamic_constraints_vec = np.zeros((3,))
 
-    def update_matrices(self):
+    def update_matrices(self, dt, foot_ref=np.zeros((2,)), foot_vel_ref=np.zeros((2,))):
         # Frames
         chain_frames = [Transform()] # type: list[Transform]
         link_frames = [] # type: list[Transform]
@@ -146,17 +151,32 @@ class SupportingLegController():
         self.kinematic_constraints_vec = -np.vstack((self.link_jacobian_derivatives[-1],
                                                      self.rotation_jacobian_derivatives[-1])) @ self.state_velocities
 
-        self.kinematic_constraints_leg_mat = np.vstack((self.kinematic_constraints_leg_mat, # WARNING: assumes horizontal floor
-                                                        np.hstack((np.eye(2), self.foot_radius * np.array(([[1], [0]])), np.zeros((2, self.n_joints))))))
-        self.kinematic_constraints_body_mat = np.vstack((self.kinematic_constraints_body_mat,
-                                                         np.zeros((2,3))))
-        self.kinematic_constraints_vec = np.concatenate((self.kinematic_constraints_vec,
-                                                         np.zeros((2,))))
+        if self.stage == "support":
+            self.kinematic_constraints_leg_mat = np.vstack((self.kinematic_constraints_leg_mat, # WARNING: assumes horizontal floor
+                                                            np.hstack((np.eye(2), self.foot_radius * np.array(([[1], [0]])), np.zeros((2, self.n_joints))))))
+            self.kinematic_constraints_body_mat = np.vstack((self.kinematic_constraints_body_mat,
+                                                            np.zeros((2,3))))
+            self.kinematic_constraints_vec = np.concatenate((self.kinematic_constraints_vec,
+                                                            np.zeros((2,))))
+        elif self.stage == "flight":
+            foot_acc = self.foot_controller.update(dt, # foot references relative to (not rotated) body
+                                                   foot_ref - link_frames[-1].translation,
+                                                   foot_vel_ref - (self.state_velocities[0:2] - self.link_jacobians[-1] @ self.state_velocities))
+            self.kinematic_constraints_leg_mat = np.vstack((self.kinematic_constraints_leg_mat,
+                                                            np.hstack((np.eye(2), np.zeros((2, 1+self.n_joints))))))
+            self.kinematic_constraints_body_mat = np.vstack((self.kinematic_constraints_body_mat,
+                                                             np.hstack((np.eye(2), np.zeros((2, 1))))))
+            self.kinematic_constraints_vec = np.concatenate((self.kinematic_constraints_vec,
+                                                             foot_acc))
 
         self.kinematic_constraints_leg_mat_inv = np.linalg.pinv(self.kinematic_constraints_leg_mat)
 
         # Dynamic Constraints
-        foot_wrench_constraint_mat = np.vstack((np.eye(2), self.foot_radius * np.array(([[1, 0]]))))
+        if self.stage == "support":
+            foot_wrench_constraint_mat = np.vstack((np.eye(2), self.foot_radius * np.array(([[1, 0]]))))
+        else:
+            foot_wrench_constraint_mat = np.zeros((3,0))
+        
         foot_jac_t_inv = np.linalg.inv(np.vstack((self.link_jacobians[-1], self.rotation_jacobians[-1]))[:,:3].T)
 
         self.dynamic_constraints_freedom_mat = foot_jac_t_inv @ foot_wrench_constraint_mat
@@ -166,33 +186,10 @@ class SupportingLegController():
                                                          - self.cc_matrix[:3,:] @ self.state_velocities)
 
     def update(self, body_wrench_ref, body_acc_ref): # check notes for explanations of these formulas
-        # self.update_matrices()
-
         state_acc_ref = self.kinematic_constraints_leg_mat_inv @ (self.kinematic_constraints_body_mat @ body_acc_ref + self.kinematic_constraints_vec)
         efforts = (self.inertia @ state_acc_ref + self.cc_matrix @ self.state_velocities
                    + np.vstack((self.link_jacobians[-1], self.rotation_jacobians[-1])).T @ body_wrench_ref
                    - self.gravity_efforts)
         
-        # TODO: remove; this ignores the torque ref and allows the base to spin while keeping the center of mass in place
-        # body_torque_ref = np.array([self.gravity_efforts[0] - np.dot(self.link_jacobians[-1][:,0], body_force_ref)])
-        
-        # TODO: remove; this projects the provided references in the allowed space
-        # body_wrench_ref = np.block([body_force_ref, body_torque_ref]).reshape((3,1))
-        # J_constraints = -np.block([[self.link_jacobians[-1][:,0:1]], [self.rotation_jacobians[-1][:,0:1]]])
-        # J_constraints_T = np.transpose(J_constraints)
-        # k_constraints = np.array([-self.gravity_efforts[0]]).reshape((1,1))
-        # body_wrench_ref += np.matmul(np.matmul(
-        #     J_constraints,
-        #     np.linalg.inv(np.matmul(J_constraints_T, J_constraints))),
-        #     k_constraints - np.matmul(J_constraints_T, body_wrench_ref))
-        # body_force_ref = body_wrench_ref[:2,0]
-        # body_torque_ref = body_wrench_ref[2:,0]
-
-        # body_efforts = - (self.link_jacobians[-1].T @ body_force_ref + self.rotation_jacobians[-1].T @ body_torque_ref)
-        # body_efforts = - np.vstack((self.link_jacobians[-1], self.rotation_jacobians[-1])).T @ body_wrench_ref
-        
-        # joint_efforts = self.gravity_efforts + body_efforts # in theory joint_efforts = - gravity_efforts - body_efforts, but joint_efforts holds the negatives of the torques to apply; this way, it holds the actual torques to apply
         for i in range(len(self.joints)):
             self.joints[i].apply_effort(-efforts[3+i])
-
-        # print(joint_efforts) # TODO: only here for debugging

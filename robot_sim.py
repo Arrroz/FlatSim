@@ -11,7 +11,7 @@ scene = Scene()
 ground = example_bodies.ground()
 scene.add_body(ground)
 
-robot = example_robots.biped()
+robot = example_robots.triped()
 # ground_joint = joint.RollingContactJoint(radius=0.2, normal=np.array([0,1]), # TODO: wheel radius and ground anchor are hard-coded
 #                                          parent=ground, anchor_parent=np.array([0, 25]),
 #                                          child=robot.joints[-1].child, anchor_child=np.array([0, 0]),
@@ -19,8 +19,11 @@ robot = example_robots.biped()
 # robot.joints.append(ground_joint)
 scene.add_system(robot)
 
+robot.controller.leg_controllers[1].stage = "flight"
+
+robot_ref = robot.base.pose.copy() + np.array([0, 0, 0.1])
 scene.add_reference()
-scene.reference.pose = robot.base.pose.copy()
+scene.reference.pose = np.array([0, robot.controller.leg_controllers[1].foot_radius, 0])
 
 record = Record(scene)
 record.track("jacobian_left", None, lambda: np.vstack((
@@ -34,7 +37,7 @@ record.track("jacobian_right", None, lambda: np.vstack((
 
 def update(dt):
     scene.reference.update(dt)
-    robot.controller.update(dt, scene.reference.pose)
+    robot.controller.update(dt, robot_ref, foot_ref = scene.reference.pos - robot.base.pos)
 
     scene.apply_gravity()
     scene.external_force.apply()

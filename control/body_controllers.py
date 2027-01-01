@@ -1,19 +1,19 @@
 import numpy as np
 from physics import utils, body
-from control.leg_controllers import SupportingLegController
+from control.leg_controllers import LegController
 from control.pid import PIDController
 
 class BodyController():
 
-    def __init__(self, body: body.Body, leg_controllers: list[SupportingLegController], kp=20, ki=0, kd=20):
+    def __init__(self, body: body.Body, leg_controllers: list[LegController], kp=20, ki=0, kd=20):
         self.body = body
         self.leg_controllers = leg_controllers
         
         self.pid = PIDController(kp=kp, ki=ki, kd=kd)
         
-    def update(self, dt, ref, dref=np.zeros((3,))):
+    def update(self, dt, ref, dref=np.zeros((3,)), foot_ref=np.zeros((2,)), foot_dref=np.zeros((2,))):
         for lc in self.leg_controllers:
-            lc.update_matrices()
+            lc.update_matrices(dt, foot_ref, foot_dref)
 
         # Find pose and velocity errors
         error = ref - self.body.pose
@@ -43,45 +43,10 @@ class BodyController():
             idx += freedoms
             lc.update(wrench, acc)
 
-        # # Get required wrench as a function of the reference acceleration
-        # wrench_ref = (np.diag([self.body.mass, self.body.mass, self.body.moi]) @
-        #               (acc_ref - np.concatenate((utils.gravity, [0]))))
-
-        # # Solve the wrench distribution problem
-        # nLegs = len(self.leg_controllers)
-
-        # if nLegs == 1: # monoped
-        #     self.leg_controllers[0].update(wrench_ref)
-        #     return
-
-        # JL = np.zeros((nLegs, 3*nLegs))
-        # kL = np.zeros((nLegs,))
-        # for i in range(nLegs):
-        #     lc = self.leg_controllers[i]
-        #     lc.update_matrices() # TODO: requiring the jacobians to be calculcated by the legs first is annoying for the distributed control
-
-        #     Jl = np.block([lc.link_jacobians[-1].T, lc.rotation_jacobians[-1].T])
-        #     JL[i, 3*i:3*(i+1)] = Jl[2, :]
-
-        #     kl = lc.gravity_efforts # TODO: implement M and N components compensation
-        #     kL[i] = kl[2]
-
-        # gamma = np.tile(np.eye(3), nLegs)
-        
-        # lsVec = np.concatenate((wrench_ref, kL))
-        # lsMat = np.concatenate([gamma, JL])
-
-        # wrenches, _, _, _ = np.linalg.lstsq(lsMat, lsVec, rcond=None)
-
-        # for i in range(nLegs):
-        #     wrench = wrenches[3*i:3*(i+1)]
-
-        #     self.leg_controllers[i].update(wrench)
-
 
 class WholeBodyController():
 
-    def __init__(self, body: body.Body, leg_controllers: list[SupportingLegController], kp=50, ki=10, kd=20):
+    def __init__(self, body: body.Body, leg_controllers: list[LegController], kp=50, ki=10, kd=20):
         self.body = body
         self.leg_controllers = leg_controllers
 
